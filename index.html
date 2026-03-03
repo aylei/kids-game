@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🐾 Animal Match!</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: linear-gradient(135deg, #a8edea 0%, #fed6e3 50%, #d4fc79 100%);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  overflow-x: hidden;
+}
+h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  color: #5b3a8c;
+  text-shadow: 2px 2px 0 #fff;
+  margin-bottom: 8px;
+  animation: bounce 1s ease infinite alternate;
+}
+@keyframes bounce {
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
+}
+.stats {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  font-size: clamp(1rem, 3vw, 1.4rem);
+  font-weight: 700;
+  color: #5b3a8c;
+}
+.stats span { background: #fff9; padding: 6px 16px; border-radius: 20px; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(8px, 2vw, 14px);
+  max-width: 500px;
+  width: 100%;
+}
+.card {
+  aspect-ratio: 1;
+  perspective: 600px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.card-inner {
+  width: 100%; height: 100%;
+  position: relative;
+  transition: transform 0.45s ease;
+  transform-style: preserve-3d;
+}
+.card.flipped .card-inner { transform: rotateY(180deg); }
+.card-front, .card-back {
+  position: absolute; inset: 0;
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  backface-visibility: hidden;
+  font-size: clamp(2.2rem, 8vw, 4rem);
+  box-shadow: 0 4px 12px #0002;
+}
+.card-front {
+  background: linear-gradient(145deg, #7c5cbf, #a78bfa);
+  color: #fff;
+  font-size: clamp(1.8rem, 6vw, 3rem);
+}
+.card-front::after { content: '❓'; }
+.card-back {
+  background: #fff;
+  transform: rotateY(180deg);
+}
+.card.matched .card-back {
+  background: #d4fc79;
+  animation: pop 0.4s ease;
+}
+@keyframes pop {
+  50% { transform: rotateY(180deg) scale(1.15); }
+}
+button#restart {
+  margin-top: 20px;
+  padding: 14px 36px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 40px;
+  background: linear-gradient(135deg, #7c5cbf, #e879a8);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 16px #0003;
+  transition: transform 0.15s;
+  display: none;
+}
+button#restart:active { transform: scale(0.95); }
+.confetti-piece {
+  position: fixed;
+  width: 10px; height: 10px;
+  border-radius: 2px;
+  top: -20px;
+  animation: fall linear forwards;
+  pointer-events: none;
+  z-index: 999;
+}
+@keyframes fall {
+  to { top: 105vh; transform: rotate(720deg); }
+}
+.win-msg {
+  font-size: clamp(1.5rem, 5vw, 2.5rem);
+  font-weight: 800;
+  color: #e8448a;
+  margin-top: 12px;
+  display: none;
+  text-align: center;
+  animation: bounce 0.6s ease infinite alternate;
+}
+</style>
+</head>
+<body>
+<h1>🐾 Animal Match!</h1>
+<div class="stats">
+  <span>⭐ Pairs: <b id="score">0</b>/8</span>
+  <span>👆 Moves: <b id="moves">0</b></span>
+</div>
+<div class="grid" id="grid"></div>
+<div class="win-msg" id="win">🎉 You did it! Amazing! 🎉</div>
+<button id="restart" onclick="init()">🔄 Play Again!</button>
+
+<script>
+const ANIMALS = ['🐶','🐱','🐰','🐻','🐼','🦊','🐸','🦁'];
+let cards, flipped = [], matched = 0, moves = 0, lock = false;
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function init() {
+  matched = 0; moves = 0; flipped = []; lock = false;
+  document.getElementById('score').textContent = '0';
+  document.getElementById('moves').textContent = '0';
+  document.getElementById('win').style.display = 'none';
+  document.getElementById('restart').style.display = 'none';
+  document.querySelectorAll('.confetti-piece').forEach(e => e.remove());
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  cards = shuffle([...ANIMALS, ...ANIMALS]);
+  cards.forEach((animal, i) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div class="card-inner"><div class="card-front"></div><div class="card-back">${animal}</div></div>`;
+    card.addEventListener('click', () => flip(card, animal));
+    grid.appendChild(card);
+  });
+}
+
+function flip(card, animal) {
+  if (lock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+  card.classList.add('flipped');
+  flipped.push({ card, animal });
+
+  if (flipped.length === 2) {
+    moves++;
+    document.getElementById('moves').textContent = moves;
+    lock = true;
+    const [a, b] = flipped;
+    if (a.animal === b.animal) {
+      a.card.classList.add('matched');
+      b.card.classList.add('matched');
+      matched++;
+      document.getElementById('score').textContent = matched;
+      flipped = []; lock = false;
+      if (matched === 8) win();
+    } else {
+      setTimeout(() => {
+        a.card.classList.remove('flipped');
+        b.card.classList.remove('flipped');
+        flipped = []; lock = false;
+      }, 700);
+    }
+  }
+}
+
+function win() {
+  document.getElementById('win').style.display = 'block';
+  document.getElementById('restart').style.display = 'inline-block';
+  const colors = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff6be6','#a78bfa'];
+  for (let i = 0; i < 80; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti-piece';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[Math.floor(Math.random() * colors.length)];
+    c.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    c.style.animationDelay = (Math.random() * 1.5) + 's';
+    document.body.appendChild(c);
+  }
+}
+
+init();
+</script>
+</body>
+</html>
